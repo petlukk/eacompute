@@ -330,4 +330,44 @@ impl<'ctx> CodeGenerator<'ctx> {
             ))),
         }
     }
+
+    /// shuffle_bytes{2,4}_u8x16 / shuffle_bytes{2,4}_keep_u8x16: NEON
+    /// `tbl`/`tbx` over a 2- or 4-register table
+    /// (`llvm.aarch64.neon.tbl2/tbl4/tbx2/tbx4.v16i8`). The arguments go in
+    /// order: for `tbx` the kept vector first, as LLVM takes it. ARM-only:
+    /// x86 has no multi-register byte lookup, so it is a compile error.
+    pub(super) fn compile_shuffle_bytes_n(
+        &mut self,
+        name: &str,
+        args: &[Expr],
+        tables: usize,
+        keep: bool,
+        function: FunctionValue<'ctx>,
+    ) -> crate::error::Result<BasicValueEnum<'ctx>> {
+        if !self.is_arm {
+            return Err(CompileError::codegen_error(format!(
+                "{name} is ARM-only (NEON {} over {tables} registers); on x86 look up each 16-byte \
+                 table with shuffle_bytes and select by the index range",
+                if keep { "tbx" } else { "tbl" }
+            )));
+        }
+        let mut values = Vec::with_capacity(args.len());
+        for arg in args {
+            values.push(self.compile_expr(arg, function)?.into_vector_value().into());
+        }
+        let i8x16_ty = self.context.i8_type().vec_type(16);
+        let params: Vec<inkwell::types::BasicMetadataTypeEnum> = vec![i8x16_ty.into(); args.len()];
+        let fn_type = i8x16_ty.fn_type(&params, false);
+        let intrinsic_name = format!("llvm.aarch64.neon.{}{tables}.v16i8", if keep { "tbx" } else { "tbl" });
+        let intrinsic = self
+            .module
+            .get_function(&intrinsic_name)
+            .unwrap_or_else(|| self.module.add_function(&intrinsic_name, fn_type, None));
+        self.builder
+            .build_call(intrinsic, &values, name)
+            .map_err(|e| CompileError::codegen_error(e.to_string()))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| CompileError::codegen_error(format!("{name} did not return a value")))
+    }
 }

@@ -329,7 +329,7 @@ impl<'ctx> CodeGenerator<'ctx> {
         }
     }
 
-    fn infer_expr_type(&self, expr: &Expr) -> Option<Type> {
+    pub(crate) fn infer_expr_type(&self, expr: &Expr) -> Option<Type> {
         let ty = match expr {
             Expr::Variable(name, _) => {
                 if let Some((_, ty)) = self.variables.get(name) {
@@ -344,7 +344,9 @@ impl<'ctx> CodeGenerator<'ctx> {
                 .infer_expr_type(lhs)
                 .or_else(|| self.infer_expr_type(rhs)),
             Expr::Negate(inner, _) => self.infer_expr_type(inner),
-            Expr::Call { name, args, .. } => self.infer_call_type(name, args),
+            // The type checker types every call exactly; the table is the
+            // fallback when codegen runs without it.
+            Expr::Call { name, args, .. } => self.checked_type(expr).or_else(|| self.infer_call_type(name, args)),
             // Element type of `p[i]` / `v[i]`, resolved like compile_expr does
             // (object must be a variable).
             Expr::Index { object, .. } => match object.as_ref() {
@@ -374,6 +376,14 @@ impl<'ctx> CodeGenerator<'ctx> {
                     | Type::Vector { .. }
             )
         })
+    }
+
+    /// The type the program's type checker gives `expr` with the variables
+    /// in scope, if codegen has the checker and it types the expression.
+    fn checked_type(&self, expr: &Expr) -> Option<Type> {
+        let tc = self.types.as_ref()?;
+        let locals: std::collections::HashMap<String, (Type, bool)> = self.variables.iter().map(|(k, (_, t))| (k.clone(), (t.clone(), true))).collect();
+        tc.check_expr(expr, &locals).ok()
     }
 
     /// Result type of a call: the scalar intrinsics whose result type is

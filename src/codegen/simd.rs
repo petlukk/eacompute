@@ -9,13 +9,11 @@ use super::CodeGenerator;
 
 impl<'ctx> CodeGenerator<'ctx> {
     /// Returns true if the argument expression is a vector variable with an unsigned element type.
+    /// Whether `arg` is a vector of unsigned integers, by its inferred type
+    /// (any expression, not only a variable: `reduce_max(bitcast_u8x16(v))`
+    /// is an unsigned maximum).
     pub(crate) fn infer_unsigned_elem_from_arg(&self, arg: &Expr) -> bool {
-        if let Expr::Variable(name, _) = arg
-            && let Some((_, Type::Vector { elem, .. })) = self.variables.get(name)
-        {
-            return matches!(elem.as_ref(), Type::U8 | Type::U16);
-        }
-        false
+        matches!(self.infer_expr_type(arg), Some(Type::Vector { elem, .. }) if elem.is_unsigned_integer())
     }
 
     pub(crate) fn is_simd_intrinsic(name: &str) -> bool {
@@ -78,6 +76,10 @@ impl<'ctx> CodeGenerator<'ctx> {
                 | "ummla_i32"
                 | "usmmla_i32"
                 | "shuffle_bytes"
+                | "shuffle_bytes2_u8x16"
+                | "shuffle_bytes4_u8x16"
+                | "shuffle_bytes2_keep_u8x16"
+                | "shuffle_bytes4_keep_u8x16"
                 | "to_f32"
                 | "to_f64"
                 | "to_f16"
@@ -328,6 +330,10 @@ impl<'ctx> CodeGenerator<'ctx> {
             "ummla_i32" => self.compile_ummla_i32(args, function),
             "usmmla_i32" => self.compile_usmmla_i32(args, function),
             "shuffle_bytes" => self.compile_shuffle_bytes(args, function),
+            "shuffle_bytes2_u8x16" => self.compile_shuffle_bytes_n(name, args, 2, false, function),
+            "shuffle_bytes4_u8x16" => self.compile_shuffle_bytes_n(name, args, 4, false, function),
+            "shuffle_bytes2_keep_u8x16" => self.compile_shuffle_bytes_n(name, args, 2, true, function),
+            "shuffle_bytes4_keep_u8x16" => self.compile_shuffle_bytes_n(name, args, 4, true, function),
             "to_f32" | "to_f64" | "to_f16" | "to_i16" | "to_i32" | "to_i64" | "to_u64" => {
                 self.compile_conversion(name, args, function)
             }

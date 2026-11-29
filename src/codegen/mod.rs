@@ -106,10 +106,19 @@ pub struct CodeGenerator<'ctx> {
     pub(crate) aes: bool,
     pub(crate) is_arm: bool,
     pub(crate) constants: HashMap<String, (Type, Literal)>,
+    /// The program's type checker, when the caller kept it: the source of
+    /// a call's result type for literal hints (`infer_expr_type`).
+    pub(crate) types: Option<crate::typeck::TypeChecker>,
 }
 
 #[cfg(feature = "llvm")]
 impl<'ctx> CodeGenerator<'ctx> {
+    /// Keep the program's type checker for typing expressions (see
+    /// [`Self::types`]).
+    pub(crate) fn set_types(&mut self, types: crate::typeck::TypeChecker) {
+        self.types = Some(types);
+    }
+
     pub fn new(context: &'ctx Context, module_name: &str, opts: &crate::CompileOptions) -> Self {
         let module = context.create_module(module_name);
         let builder = context.create_builder();
@@ -148,6 +157,7 @@ impl<'ctx> CodeGenerator<'ctx> {
             aes: opts.extra_features.contains("+aes"),
             is_arm: opts.is_arm(),
             constants: HashMap::new(),
+            types: None,
         }
     }
 
