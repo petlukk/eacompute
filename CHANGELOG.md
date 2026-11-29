@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.22.0 — UNRELEASED — multi-register NEON byte lookup; literal and reduce types (Tiro)
+
+### Added
+
+- **`shuffle_bytes2_u8x16` / `shuffle_bytes4_u8x16`** — NEON `tbl` over a
+  2- or 4-register table (32 or 64 bytes) in one instruction; an index past
+  the table gives 0. **`shuffle_bytes2_keep_u8x16` /
+  `shuffle_bytes4_keep_u8x16`** — `tbx`: an index past the table keeps the
+  lane of the first argument. A 256-byte table is one `tbl` and three
+  `tbx`. ARM-only; x86 is a compile error naming `shuffle_bytes` per
+  16-byte table. Tiro's NEON colour kernel had no gather and read its
+  256-entry f32 curve a lane at a time (vector-to-GPR moves and lane
+  inserts, about 34 cycles a pixel on a Cortex-A76); Linta's ARM regexp
+  kernels compose 2 `tbl` and a `bsl` per table pair.
+
+### Fixed
+
+- **A literal compared with a call codegen could not type itself.**
+  `reduce_max(bitcast_u8x16(v)) == 0` emitted `icmp eq i8 %r, i32 0`
+  (LLVM verifier failure), since codegen re-derived call types from its own
+  table, which did not know `bitcast_*`; a `>` there would have been signed.
+  Codegen now keeps the program's type checker and asks it for a call's
+  type.
+- **`reduce_max` / `reduce_min` of an unsigned vector from an expression.**
+  Their signedness came only from a variable's type, so
+  `reduce_max(bitcast_u8x16(v))` was a signed maximum (and a `u32x4`
+  variable signed too); it now comes from the inferred type of any
+  expression (every unsigned integer element type).
+
 ## v1.21.0 — 2026-11-27 — consumer gaps (Tiro, Linta, Vingilot)
 
 ### Added

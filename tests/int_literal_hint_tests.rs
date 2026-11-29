@@ -120,4 +120,12 @@ mod tests {
         );
         assert!(ir.contains("icmp eq i16"), "{ir}");
     }
+
+    #[test]
+    fn test_reduce_max_of_u32_vector_is_unsigned() {
+        let ir = compile_to_ir(
+            "export func f(a: *u32) -> u32 {\n    let v: u32x4 = load(a, 0)\n    return reduce_max(v)\n}\n",
+        );
+        assert!(ir.contains("reduce.umax"), "{ir}");
+    }
 }

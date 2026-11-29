@@ -51,6 +51,17 @@ All other intrinsics (loads, stores, math, reductions, splat, select, shuffle, c
 
 The accumulator is explicit. First call uses `splat(0)` for zero-init. Available on Cortex-A78+, Apple M1+.
 
+### Multi-register byte lookup (base NEON)
+
+| Intrinsic | Signature | Description |
+|-----------|-----------|-------------|
+| `shuffle_bytes2_u8x16(t0, t1, idx)` | `(u8x16 x 3) -> u8x16` | `tbl` over a 32-byte table; an index past it gives 0 |
+| `shuffle_bytes4_u8x16(t0, t1, t2, t3, idx)` | `(u8x16 x 5) -> u8x16` | `tbl` over a 64-byte table |
+| `shuffle_bytes2_keep_u8x16(keep, t0, t1, idx)` | `(u8x16 x 4) -> u8x16` | `tbx`: an index past the table keeps the lane of `keep` |
+| `shuffle_bytes4_keep_u8x16(keep, t0, t1, t2, t3, idx)` | `(u8x16 x 6) -> u8x16` | `tbx` over a 64-byte table |
+
+One instruction each. No x86 equivalent: a compile error there (use `shuffle_bytes` per 16-byte table and `select`). Since v1.22.0.
+
 ### Absolute Difference (base NEON)
 
 | Intrinsic | Signature | Description |
