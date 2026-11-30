@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.22.0 — UNRELEASED — multi-register NEON byte lookup; literal and reduce types (Tiro)
+## v1.22.0 — 2026-12-01 — multi-register NEON byte lookup; literal and reduce types (Tiro)
 
 ### Added
 
