@@ -244,6 +244,7 @@ impl TypeChecker {
                 .check_bitmask_intrinsic(name, args, locals, span)
                 .or_else(|| self.check_clmul_intrinsic(name, args, locals, span))
                 .or_else(|| self.check_logic_intrinsic(name, args, locals, span))
+                .or_else(|| self.check_avg_mulhi_intrinsic(name, args, locals, span))
                 .or_else(|| self.check_float_intrinsic(name, args, locals, span))
                 .or_else(|| self.check_wide_intrinsic(name, args, locals, span))
                 .or_else(|| self.check_maskmem_intrinsic(name, args, locals, span))

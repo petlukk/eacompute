@@ -20,6 +20,7 @@ mod simd_float;
 mod simd_maskmem;
 mod simd_wide;
 mod simd_logic;
+mod simd_avg_mulhi;
 #[cfg(feature = "llvm")]
 mod simd_conv;
 #[cfg(feature = "llvm")]

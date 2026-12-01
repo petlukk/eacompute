@@ -1,5 +1,30 @@
 # Changelog
 
+## v1.23.0 — unreleased — rounding average and 16-bit high multiply (Tiro)
+
+### Added
+
+- **`avg_u8x16` / `avg_u8x32`** — the rounding average `(a + b + 1) >> 1`
+  of each byte pair, with no overflow: x86 `pavgb`, ARM `urhadd` (`u8x16`).
+  libwebp's SSE2 fancy upsampler computes VP8's exact 9:3:3:1 chroma
+  blend from `pavgb` and an lsb correction. Tiro's lossy WebP kernel
+  (`tiro_vp8y.ea`) now does the same.
+- **`mulhi_i16x8` / `mulhi_i16x16` / `mulhi_u16x8` / `mulhi_u16x16`** —
+  the high 16 bits of the 32-bit product: x86 `pmulhw` / `pmulhuw`. x86-only:
+  NEON has no such instruction, so on ARM it is a compile error that points
+  to `smull` / `umull`. Tiro emulated it with `madd_i16`, a shift and a pack
+  (its VP8 inverse DCT); its YUV to RGB kernel now uses it as libwebp's
+  `ConvertYUV444ToRGB_SSE2` does.
+- The codegen calls the x86 intrinsic for `mulhi`, not the widened form. The
+  widened form is extend, multiply, shift right by 16, truncate. When LLVM
+  knows the operand's low bits are zero (a byte shifted up by 8, as the YUV
+  conversion feeds it), it rewrote that form in 32-bit lanes (`vpmovzxwd`,
+  `vpmulhuw`, `vpackusdw`). A test keeps it to one `vpmulhuw`.
+
+Not added: the 128-bit halves of a 256-bit vector were on the request list,
+but `lo128_u8x32` / `hi128_u8x32` / `lo128_i16x16` / `hi128_i16x16` exist
+already (since v1.11.0 and v1.12.0).
+
 ## v1.22.0 — 2026-12-01 — multi-register NEON byte lookup; literal and reduce types (Tiro)
 
 ### Added

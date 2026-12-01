@@ -62,6 +62,14 @@ The accumulator is explicit. First call uses `splat(0)` for zero-init. Available
 
 One instruction each. No x86 equivalent: a compile error there (use `shuffle_bytes` per 16-byte table and `select`). Since v1.22.0.
 
+### Rounding average (base NEON)
+
+| Intrinsic | Signature | Description |
+|-----------|-----------|-------------|
+| `avg_u8x16(a, b)` | `(u8x16, u8x16) -> u8x16` | `urhadd`: `(a + b + 1) >> 1` with no overflow |
+
+The same intrinsic is `pavgb` on x86. The 16-bit high multiplies (`mulhi_i16x8`, `mulhi_u16x8`) are x86-only: on ARM they are a compile error (widen with `smull` / `umull` and shift). Since v1.23.0.
+
 ### Absolute Difference (base NEON)
 
 | Intrinsic | Signature | Description |

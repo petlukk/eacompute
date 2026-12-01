@@ -17,7 +17,7 @@ use crate::ast::{Expr, Stmt};
 use crate::error::{CompileError, Result};
 
 /// Walk a function body and return an error if it contains an ARM-rejected
-/// intrinsic call. Currently rejects: `permute_runtime`.
+/// intrinsic call. Currently rejects: `permute_runtime` and `mulhi_*`.
 pub(super) fn check_body(body: &[Stmt]) -> Result<()> {
     for stmt in body {
         check_stmt(stmt)?;
@@ -83,6 +83,13 @@ fn check_expr(expr: &Expr) -> Result<()> {
                      For byte-domain LUTs use shuffle_bytes. See \
                      docs/idioms/neon-runtime-permute.md for canonical patterns.",
                 ));
+            }
+            if name.starts_with("mulhi_") && super::CodeGenerator::is_avg_mulhi_intrinsic(name) {
+                return Err(CompileError::codegen_error(format!(
+                    "{name} is x86-only (pmulhw/pmulhuw); NEON has no 16-bit high \
+                     multiply. On ARM widen with smull/umull (or madd) and shift \
+                     right by 16."
+                )));
             }
             for arg in args {
                 check_expr(arg)?;
