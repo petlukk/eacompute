@@ -187,6 +187,7 @@ impl<'ctx> CodeGenerator<'ctx> {
             || Self::is_bitmask_intrinsic(name)
             || Self::is_clmul_intrinsic(name)
             || Self::is_logic_intrinsic(name)
+            || Self::is_avg_mulhi_intrinsic(name)
             || Self::is_float_intrinsic(name)
             || Self::is_wide_intrinsic(name)
             || Self::is_maskmem_intrinsic(name)
@@ -430,6 +431,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                 self.compile_load(args, Some(&vec_type), function)
             }
             _ if Self::is_logic_intrinsic(name) => self.compile_logic_intrinsic(name, args, function),
+            _ if Self::is_avg_mulhi_intrinsic(name) => self.compile_avg_mulhi_intrinsic(name, args, function),
             _ if Self::is_float_intrinsic(name) => self.compile_float_intrinsic(name, args, function),
             _ if Self::is_wide_intrinsic(name) => self.compile_wide_intrinsic(name, args, function),
             _ if Self::is_maskmem_intrinsic(name) => self.compile_maskmem_intrinsic(name, args, function),

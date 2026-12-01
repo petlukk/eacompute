@@ -745,6 +745,31 @@ Multiply narrow integer lanes and produce wider output. **ARM only** (base NEON)
 let wide: i16x8 = wmul_i16(bytes_a, bytes_b);
 ```
 
+### mulhi_i16x8 / mulhi_i16x16 / mulhi_u16x8 / mulhi_u16x16
+
+The high 16 bits of each lane's 32-bit product, `(a * b) >> 16`, signed for
+`i16` and unsigned for `u16`. Both operands and the result have the type in
+the name. **x86 only:** `pmulhw` / `pmulhuw` (`vpmulhw` / `vpmulhuw` on a ymm
+register for the x16 forms with AVX2; without AVX2 the x16 forms are two xmm
+`pmulh{u}w`). NEON has no 16-bit high multiply, so on ARM it
+is a compile error: widen with `smull` / `umull` (or `madd`) and shift right
+by 16. Since v1.23.0.
+
+```
+// libwebp's YUV to RGB: (y << 8) * 19077 >> 16
+let y1: u16x16 = mulhi_u16x16(widen_u8x16_u16x16(y) .<< eight, k19077)
+```
+
+### avg_u8x16 / avg_u8x32
+
+The rounding average of each byte pair, `(a + b + 1) >> 1`, with no
+overflow. x86 `pavgb` (`vpavgb` on a ymm register for `u8x32`), ARM `urhadd`
+(`u8x16`; ARM has no 256-bit vectors). Since v1.23.0.
+
+```
+let s: u8x16 = avg_u8x16(a, d)   // (a + d + 1) / 2
+```
+
 ### Absolute Difference
 
 Element-wise `|a - b|`. **ARM only** (base NEON). Maps to a single instruction (`sabd`/`uabd`).

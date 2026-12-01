@@ -4,6 +4,7 @@ pub mod deprecations;
 mod expr_check;
 mod intrinsics;
 mod intrinsics_aes;
+mod intrinsics_avg_mulhi;
 mod intrinsics_bitmask;
 mod intrinsics_byteshift;
 mod intrinsics_clmul;

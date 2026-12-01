@@ -20,6 +20,7 @@ mod simd_float;
 mod simd_maskmem;
 mod simd_wide;
 mod simd_logic;
+mod simd_avg_mulhi;
 #[cfg(feature = "llvm")]
 mod simd_conv;
 #[cfg(feature = "llvm")]
@@ -99,6 +100,8 @@ pub struct CodeGenerator<'ctx> {
     pub(crate) struct_types: HashMap<String, inkwell::types::StructType<'ctx>>,
     pub(crate) struct_fields: HashMap<String, Vec<(String, u32, Type)>>,
     pub(crate) avx512: bool,
+    /// Whether the x86 target has AVX2 (`super::simd_avg_mulhi::x86_avx2`).
+    pub(crate) avx2: bool,
     pub(crate) dotprod: bool,
     pub(crate) i8mm: bool,
     pub(crate) fp16: bool,
@@ -150,6 +153,7 @@ impl<'ctx> CodeGenerator<'ctx> {
             struct_types: HashMap::new(),
             struct_fields: HashMap::new(),
             avx512: opts.extra_features.contains("avx512"),
+            avx2: simd_avg_mulhi::x86_avx2(opts),
             dotprod: opts.extra_features.contains("dotprod"),
             i8mm: opts.extra_features.contains("i8mm"),
             fp16: opts.extra_features.contains("fullfp16"),

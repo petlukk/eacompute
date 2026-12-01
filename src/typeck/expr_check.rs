@@ -401,6 +401,12 @@ impl TypeChecker {
                         "cvt_f16_f32",
                         "cvt_f32_f16",
                         "widen_u8_u16",
+                        "avg_u8x16",
+                        "avg_u8x32",
+                        "mulhi_i16x8",
+                        "mulhi_i16x16",
+                        "mulhi_u16x8",
+                        "mulhi_u16x16",
                     ];
                     let candidates = self
                         .functions
