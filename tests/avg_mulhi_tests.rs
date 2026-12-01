@@ -190,7 +190,7 @@ export func hu16(a: *u16, b: *u16, out: *mut u16, n: i32) {
     #[cfg(target_arch = "x86_64")]
     fn mulhi_is_vpmulhw_and_vpmulhuw() {
         let s = asm(MULHI, "x86_64-unknown-linux-gnu", "x86-64-v3");
-        assert!(s.contains("vpmulhw") && s.contains("vpmulhuw"), "{s}");
+        assert!(s.contains("vpmulhw") && s.contains("vpmulhuw") && s.contains("ymm"), "{s}");
         assert!(!s.contains("vpmulld") && !s.contains("vpmovsx") && !s.contains("vpmovzx"), "{s}");
         let s = asm(MULHI.split("export func hs16").next().unwrap(), "x86_64-unknown-linux-gnu", "x86-64");
         assert!(s.contains("pmulhw"), "{s}");
@@ -215,12 +215,55 @@ export func hu16(a: *u16, b: *u16, out: *mut u16, n: i32) {
         assert!(!s.contains("vpmovzxwd") && !s.contains("vpackusdw") && !s.contains("vpmulld"), "{s}");
     }
 
+    /// The 16-lane forms without AVX2 (baseline x86-64): the AVX2
+    /// intrinsic would crash LLVM's legalizer ("Do not know how to split
+    /// the result of this operator!"); they are two xmm pmulh{u}w instead.
+    #[test]
+    #[cfg(target_arch = "x86_64")]
+    fn mulhi_x16_without_avx2_is_two_xmm_halves() {
+        let s = asm(MULHI, "x86_64-unknown-linux-gnu", "x86-64");
+        assert!(s.contains("pmulhw") && s.contains("pmulhuw"), "{s}");
+        assert!(!s.contains("ymm"), "{s}");
+        let s = asm(MULHI, "x86_64-unknown-linux-gnu", "x86-64-v2");
+        assert!(!s.contains("ymm"), "{s}");
+        // An explicit -avx2 wins over the CPU.
+        let dir = TempDir::new().unwrap();
+        let out = dir.path().join("t.s");
+        let opts = CompileOptions { target_triple: Some("x86_64-unknown-linux-gnu".to_string()), target_cpu: Some("x86-64-v3".to_string()), extra_features: "-avx2".to_string(), ..CompileOptions::default() };
+        ea_compiler::compile_with_options(MULHI, &out, OutputMode::Asm, &opts).expect("compile to asm");
+        let s = std::fs::read_to_string(out).unwrap();
+        assert!(s.contains("pmulhuw") && !s.contains("ymm"), "{s}");
+    }
+
+    /// The halves give the same products: the whole C check, built for
+    /// baseline x86-64.
+    #[test]
+    #[cfg(target_arch = "x86_64")]
+    fn mulhi_x16_without_avx2_is_the_high_product() {
+        let dir = TempDir::new().unwrap();
+        let (obj, c, bin) = (dir.path().join("k.o"), dir.path().join("h.c"), dir.path().join("t"));
+        let opts = CompileOptions { target_cpu: Some("x86-64".to_string()), ..CompileOptions::default() };
+        ea_compiler::compile_with_options(MULHI, &obj, OutputMode::ObjectFile, &opts).expect("compile");
+        std::fs::write(&c, MULHI_C).unwrap();
+        let ok = std::process::Command::new("cc").args([c.to_str().unwrap(), obj.to_str().unwrap(), "-o", bin.to_str().unwrap()]).status().unwrap();
+        assert!(ok.success());
+        let out = std::process::Command::new(&bin).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "bad 0");
+    }
+
+    #[test]
+    fn avg_u8x32_is_a_compile_error_on_arm() {
+        let msg = arm_error(AVG32);
+        assert!(msg.contains("u8x32"), "{msg}");
+    }
+
     #[test]
     fn mulhi_is_a_compile_error_on_arm() {
         for src in [
             "export func f(a: i16x8, b: i16x8) -> i16x8 { return mulhi_i16x8(a, b) }",
             "export func f(a: u16x8, b: u16x8) -> u16x8 { return mulhi_u16x8(a, b) }",
             "export func f(a: *i16, out: *mut i16) {\n    let x: i16x16 = load(a, 0)\n    store(out, 0, mulhi_i16x16(x, x))\n}\n",
+            "export func f(a: *u16, out: *mut u16) {\n    let x: u16x16 = load(a, 0)\n    store(out, 0, mulhi_u16x16(x, x))\n}\n",
         ] {
             let msg = arm_error(src);
             assert!(msg.contains("x86-only") && msg.contains("mulhi_"), "{msg}");

@@ -750,7 +750,8 @@ let wide: i16x8 = wmul_i16(bytes_a, bytes_b);
 The high 16 bits of each lane's 32-bit product, `(a * b) >> 16`, signed for
 `i16` and unsigned for `u16`. Both operands and the result have the type in
 the name. **x86 only:** `pmulhw` / `pmulhuw` (`vpmulhw` / `vpmulhuw` on a ymm
-register for the x16 forms). NEON has no 16-bit high multiply, so on ARM it
+register for the x16 forms with AVX2; without AVX2 the x16 forms are two xmm
+`pmulh{u}w`). NEON has no 16-bit high multiply, so on ARM it
 is a compile error: widen with `smull` / `umull` (or `madd`) and shift right
 by 16. Since v1.23.0.
 

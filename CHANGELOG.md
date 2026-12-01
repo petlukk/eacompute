@@ -14,7 +14,11 @@
   NEON has no such instruction, so on ARM it is a compile error that points
   to `smull` / `umull`. Tiro emulated it with `madd_i16`, a shift and a pack
   (its VP8 inverse DCT); its YUV to RGB kernel now uses it as libwebp's
-  `ConvertYUV444ToRGB_SSE2` does.
+  `ConvertYUV444ToRGB_SSE2` does. The x16 forms are one `vpmulh{u}w` on a
+  ymm register with AVX2, and two xmm `pmulh{u}w` without it. The AVX2
+  intrinsic crashes LLVM's legalizer on a CPU without AVX2. AVX2 counts
+  as present from `+avx2` or AVX-512 in the features, from the named CPU,
+  or (native) from the host. `-avx2` turns it off.
 - The codegen calls the x86 intrinsic for `mulhi`, not the widened form. The
   widened form is extend, multiply, shift right by 16, truncate. When LLVM
   knows the operand's low bits are zero (a byte shifted up by 8, as the YUV
