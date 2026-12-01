@@ -7,7 +7,7 @@ use super::TypeChecker;
 use super::types::{self, Type};
 
 impl TypeChecker {
-    pub(super) fn check_expr(
+    pub(crate) fn check_expr(
         &self,
         expr: &Expr,
         locals: &HashMap<String, (Type, bool)>,

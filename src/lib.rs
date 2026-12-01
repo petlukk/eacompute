@@ -48,9 +48,17 @@ pub fn check_types(stmts: &[Stmt]) -> error::Result<()> {
 /// Type-check `stmts` and return any deprecation warnings collected during
 /// the pass. Empty vec if no deprecated intrinsics were used.
 pub fn check_types_with_warnings(stmts: &[Stmt]) -> error::Result<Vec<DeprecationWarning>> {
+    check_types_keep(stmts).map(|(_, warnings)| warnings)
+}
+
+/// [`check_types_with_warnings`], keeping the checker: codegen asks it for
+/// the type of an expression it cannot type itself (a call's result, so
+/// a literal compared with it gets that type and signedness).
+fn check_types_keep(stmts: &[Stmt]) -> error::Result<(TypeChecker, Vec<DeprecationWarning>)> {
     let mut tc = TypeChecker::new();
     tc.check_program(stmts)?;
-    Ok(tc.warnings())
+    let warnings = tc.warnings();
+    Ok((tc, warnings))
 }
 
 #[cfg(feature = "llvm")]
@@ -142,12 +150,14 @@ pub fn compile_with_options(
     let stmts = parse(tokens)?;
     let stmts = desugar::filter_cfg(stmts, opts.is_arm());
     let stmts = desugar(stmts)?;
-    for warning in check_types_with_warnings(&stmts)? {
+    let (types, warnings) = check_types_keep(&stmts)?;
+    for warning in warnings {
         eprintln!("{warning}");
     }
 
     let context = inkwell::context::Context::create();
     let mut cg = codegen::CodeGenerator::new(&context, "ea_module", opts);
+    cg.set_types(types);
     cg.compile_program(&stmts)?;
 
     match mode {
@@ -292,12 +302,14 @@ pub fn compile_to_ir_with_options(source: &str, opts: CompileOptions) -> error::
     let stmts = parse(tokens)?;
     let stmts = desugar::filter_cfg(stmts, opts.is_arm());
     let stmts = desugar(stmts)?;
-    for warning in check_types_with_warnings(&stmts)? {
+    let (types, warnings) = check_types_keep(&stmts)?;
+    for warning in warnings {
         eprintln!("{warning}");
     }
 
     let context = inkwell::context::Context::create();
     let mut cg = codegen::CodeGenerator::new(&context, "ea_module", &opts);
+    cg.set_types(types);
     cg.compile_program(&stmts)?;
 
     Ok(cg.print_ir())
@@ -315,12 +327,14 @@ pub fn inspect_source(
     let stmts = parse(tokens)?;
     let stmts = desugar::filter_cfg(stmts, opts.is_arm());
     let stmts = desugar(stmts)?;
-    for warning in check_types_with_warnings(&stmts)? {
+    let (types, warnings) = check_types_keep(&stmts)?;
+    for warning in warnings {
         eprintln!("{warning}");
     }
 
     let context = inkwell::context::Context::create();
     let mut cg = codegen::CodeGenerator::new(&context, "ea_module", opts);
+    cg.set_types(types);
     cg.compile_program(&stmts)?;
 
     let machine = target::create_target_machine(opts)?;

@@ -784,6 +784,24 @@ let result: u8x16 = shuffle_bytes(table, indices);
 | Signature | `(u8x16, u8x16) -> u8x16` |
 |-----------|---------------------------|
 
+### shuffle_bytes2_u8x16, shuffle_bytes4_u8x16 and the `_keep` forms
+
+Byte lookup in a table of 2 or 4 `u8x16` registers (32 or 64 bytes). **ARM only** (NEON `tbl`/`tbx` with a multi-register table, one instruction); on x86 it is a compile error, since x86 has no multi-register byte lookup: look up each 16-byte table with `shuffle_bytes` and select by the index range. Since v1.22.0.
+
+| Intrinsic | Signature | Index past the table | NEON |
+|---|---|---|---|
+| `shuffle_bytes2_u8x16(t0, t1, idx)` | `(u8x16 x 3) -> u8x16` | 0 | `tbl` (2 registers) |
+| `shuffle_bytes4_u8x16(t0, t1, t2, t3, idx)` | `(u8x16 x 5) -> u8x16` | 0 | `tbl` (4 registers) |
+| `shuffle_bytes2_keep_u8x16(keep, t0, t1, idx)` | `(u8x16 x 4) -> u8x16` | the lane of `keep` | `tbx` (2 registers) |
+| `shuffle_bytes4_keep_u8x16(keep, t0, t1, t2, t3, idx)` | `(u8x16 x 6) -> u8x16` | the lane of `keep` | `tbx` (4 registers) |
+
+A 256-byte table is one `tbl` and three `tbx` over its four 64-byte quarters, with the indices offset by 64, 128 and 192 (the wrapped offsets fall past each quarter):
+
+```
+let r: u8x16 = shuffle_bytes4_u8x16(t0, t1, t2, t3, i)
+let r2: u8x16 = shuffle_bytes4_keep_u8x16(r, u0, u1, u2, u3, i .- k64)
+```
+
 ### Rounding & Packing
 
 | Intrinsic | Signature | Description | Platform |

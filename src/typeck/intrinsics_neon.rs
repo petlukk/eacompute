@@ -276,4 +276,42 @@ impl TypeChecker {
             )),
         }
     }
+
+    /// shuffle_bytes{2,4}_u8x16(t0, .., idx) and
+    /// shuffle_bytes{2,4}_keep_u8x16(keep, t0, .., idx) -> u8x16: a byte
+    /// lookup in a table of 2 or 4 u8x16 registers (32 or 64 bytes), NEON
+    /// `tbl`/`tbx`. An index past the table gives 0, or with `_keep` the
+    /// lane of `keep`. ARM-only (codegen rejects x86).
+    pub(super) fn check_shuffle_bytes_n(
+        &self,
+        name: &str,
+        tables: usize,
+        keep: bool,
+        args: &[Expr],
+        locals: &HashMap<String, (Type, bool)>,
+        span: &Span,
+    ) -> crate::error::Result<Type> {
+        let n = tables + 1 + usize::from(keep);
+        let shape = if keep { format!("(keep, {tables} tables, idx)") } else { format!("({tables} tables, idx)") };
+        if args.len() != n {
+            return Err(CompileError::type_error(
+                format!("{name} expects {n} u8x16 arguments: {shape}"),
+                span.clone(),
+            ));
+        }
+        let u8x16 = Type::Vector {
+            elem: Box::new(Type::U8),
+            width: 16,
+        };
+        for (i, arg) in args.iter().enumerate() {
+            let t = self.check_expr(arg, locals)?;
+            if t != u8x16 {
+                return Err(CompileError::type_error(
+                    format!("{name} expects u8x16 arguments {shape}, got {t} for argument {}", i + 1),
+                    span.clone(),
+                ));
+            }
+        }
+        Ok(u8x16)
+    }
 }

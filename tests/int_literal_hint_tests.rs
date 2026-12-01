@@ -73,4 +73,59 @@ mod tests {
             "1 0",
         );
     }
+
+    // === Literals compared with a call whose type codegen could not infer ===
+    // Regression (found by Tiro's NEON IDCT): `reduce_max(bitcast_u8x16(v)) == 0`
+    // emitted `icmp eq i8 %reduce, i32 0` (LLVM verifier failure), since
+    // codegen's own table did not know `bitcast_*`; codegen now asks the
+    // type checker, which types every call.
+
+    #[test]
+    fn test_reduce_of_bitcast_literal_compare_compiles() {
+        let ir = compile_to_ir(
+            "export func f(a: *i16) -> i32 {\n    let v: i16x8 = load(a, 0)\n    if reduce_max(bitcast_u8x16(v)) == 0 { return 1 }\n    return 0\n}\n",
+        );
+        assert!(ir.contains("icmp eq i8"), "{ir}");
+    }
+
+    #[test]
+    fn test_reduce_of_bitcast_u8_compare_is_unsigned() {
+        assert_c_interop(
+            r#"
+            export func gt(a: *i16) -> i32 {
+                let v: i16x8 = load(a, 0)
+                if reduce_max(bitcast_u8x16(v)) > 100 { return 1 }
+                return 0
+            }
+        "#,
+            r#"
+            #include <stdio.h>
+            #include <stdint.h>
+            extern int32_t gt(const int16_t*);
+            int main() {
+                int16_t hi[8] = {200, 0, 0, 0, 0, 0, 0, 0};
+                int16_t lo[8] = {50, 0, 0, 0, 0, 0, 0, 0};
+                printf("%d %d\n", gt(hi), gt(lo));
+                return 0;
+            }
+        "#,
+            "1 0",
+        );
+    }
+
+    #[test]
+    fn test_literal_compare_with_widened_call() {
+        let ir = compile_to_ir(
+            "export func f(a: *u8) -> i32 {\n    let v: u8x16 = load(a, 0)\n    if reduce_add(widen_u8_u16(v)) == 7 { return 1 }\n    return 0\n}\n",
+        );
+        assert!(ir.contains("icmp eq i16"), "{ir}");
+    }
+
+    #[test]
+    fn test_reduce_max_of_u32_vector_is_unsigned() {
+        let ir = compile_to_ir(
+            "export func f(a: *u32) -> u32 {\n    let v: u32x4 = load(a, 0)\n    return reduce_max(v)\n}\n",
+        );
+        assert!(ir.contains("reduce.umax"), "{ir}");
+    }
 }
