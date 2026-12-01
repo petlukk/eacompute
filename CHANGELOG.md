@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.23.0 — unreleased — rounding average and 16-bit high multiply (Tiro)
+## v1.23.0 — 2026-12-01 — rounding average and 16-bit high multiply (Tiro)
 
 ### Added
 
