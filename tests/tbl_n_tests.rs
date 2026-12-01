@@ -80,8 +80,10 @@ export func keep2(t: *u8, idx: *u8, k: *u8, out: *mut u8) {
     #[test]
     fn tbl_n_is_a_compile_error_on_x86() {
         let dir = TempDir::new().unwrap();
-        let err = ea_compiler::compile_with_options(TBL4, &dir.path().join("t.o"), OutputMode::ObjectFile, &CompileOptions::default())
-            .expect_err("ARM-only");
+        // The x86 target named, not the host's: on an aarch64 host the
+        // default target is ARM, where the lookup compiles.
+        let x86 = CompileOptions { target_triple: Some("x86_64-unknown-linux-gnu".to_string()), ..CompileOptions::default() };
+        let err = ea_compiler::compile_with_options(TBL4, &dir.path().join("t.o"), OutputMode::ObjectFile, &x86).expect_err("ARM-only");
         let msg = err.to_string();
         assert!(msg.contains("ARM-only") && msg.contains("shuffle_bytes"), "{msg}");
     }
