@@ -166,20 +166,28 @@ export func hu16(a: *u16, b: *u16, out: *mut u16, n: i32) {
         assert_c_interop(MULHI, MULHI_C, "bad 0");
     }
 
+    // The x86 asm checks run on x86 hosts only: the ARM CI runner's LLVM
+    // has no x86 backend. The ARM asm check runs everywhere, as andnot_is_bic.
     #[test]
-    fn avg_is_vpavgb_and_urhadd() {
+    #[cfg(target_arch = "x86_64")]
+    fn avg_is_vpavgb() {
         let s = asm(AVG, "x86_64-unknown-linux-gnu", "x86-64-v3");
         assert!(s.contains("vpavgb"), "{s}");
         let s = asm(AVG32, "x86_64-unknown-linux-gnu", "x86-64-v3");
         assert!(s.contains("vpavgb") && s.contains("ymm"), "{s}");
         let s = asm(AVG, "x86_64-unknown-linux-gnu", "x86-64");
         assert!(s.contains("pavgb"), "{s}");
+    }
+
+    #[test]
+    fn avg_is_urhadd() {
         let s = asm(AVG, "aarch64-unknown-linux-gnu", "generic");
         assert!(s.contains("urhadd\tv"), "{s}");
         assert!(!s.contains("uaddl") && !s.contains("ushr"), "{s}");
     }
 
     #[test]
+    #[cfg(target_arch = "x86_64")]
     fn mulhi_is_vpmulhw_and_vpmulhuw() {
         let s = asm(MULHI, "x86_64-unknown-linux-gnu", "x86-64-v3");
         assert!(s.contains("vpmulhw") && s.contains("vpmulhuw"), "{s}");
@@ -193,6 +201,7 @@ export func hu16(a: *u16, b: *u16, out: *mut u16, n: i32) {
     /// 32-bit lanes (vpmovzxwd, vpmulhuw, vpackusdw). The x86 intrinsic
     /// keeps it one vpmulhuw.
     #[test]
+    #[cfg(target_arch = "x86_64")]
     fn mulhi_of_a_shifted_byte_stays_16_bit() {
         let src = "export func f(a: *u8, out: *mut u16) {
     let x: u8x16 = load(a, 0)
