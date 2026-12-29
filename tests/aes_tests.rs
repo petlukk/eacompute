@@ -1,5 +1,6 @@
 //! v1.18.0 AES rounds: x86 aesenc_u8x16 (aesenc), ARM aese_u8x16 (aese)
-//! and aesmc_u8x16 (aesmc), all u8x16.
+//! and aesmc_u8x16 (aesmc), all u8x16; v1.24.0 x86 aesenclast_u8x16
+//! (aesenclast), checked as a whole AES-128 block against FIPS-197.
 //!
 //! Native or error: each is a compile error on the other architecture,
 //! naming the local idiom, and without --aes a compile error naming it.
@@ -192,6 +193,103 @@ int main(void) {
         assert!(st.success());
         let out = Command::new(&bin).output().unwrap();
         assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "0");
+    }
+
+    /// v1.24.0: AES-128 of one block, the whitening xor, nine aesenc and one
+    /// aesenclast over the expanded key (FIPS-197 Appendix A.1 schedule).
+    const AES128_X86: &str = "export func aes128(pt: *u8, rk: *u8, out: *mut u8) {\n    let p: u8x16 = load(pt, 0)\n    let k0: u8x16 = load(rk, 0)\n    let mut x: u8x16 = p .^ k0\n    for r in 1..10 {\n        let k: u8x16 = load(rk, r * 16)\n        x = aesenc_u8x16(x, k)\n    }\n    let k10: u8x16 = load(rk, 160)\n    store(out, 0, aesenclast_u8x16(x, k10))\n}\n";
+    const LAST_X86: &str = "export func last(x: *u8, k: *u8, out: *mut u8) {\n    let a: u8x16 = load(x, 0)\n    let b: u8x16 = load(k, 0)\n    store(out, 0, aesenclast_u8x16(a, b))\n}\n";
+
+    #[test]
+    #[cfg(target_arch = "x86_64")]
+    fn x86_is_aesenclast() {
+        let a = asm(LAST_X86, X86);
+        assert_eq!(a.matches("aesenclast").count(), 1, "{a}");
+        assert!(!a.contains("aesenc\t") && !a.contains("aesenc "), "{a}");
+    }
+
+    #[test]
+    #[cfg(target_arch = "x86_64")]
+    fn aesenclast_needs_aes() {
+        let e = error(LAST_X86, X86, false);
+        assert!(
+            e.contains("aesenclast_u8x16") && e.contains("--aes") && e.contains("x86-64-v3"),
+            "{e}"
+        );
+    }
+
+    #[test]
+    fn aesenclast_on_arm_names_aese_idiom() {
+        let e = error(LAST_X86, ARM, true);
+        assert!(
+            e.contains("x86-only") && e.contains("aese_u8x16(x, zero) .^ k"),
+            "{e}"
+        );
+        assert!(!e.contains("aesmc"), "{e}");
+    }
+
+    #[test]
+    fn aesenclast_wrong_arity_is_a_type_error() {
+        let src = "export func f(a: *u8, out: *mut u8) {\n    let x: u8x16 = load(a, 0)\n    store(out, 0, aesenclast_u8x16(x))\n}\n";
+        let e = error(src, ARM, true);
+        assert!(e.contains("aesenclast_u8x16 expects 2 arguments"), "{e}");
+    }
+
+    /// FIPS-197 Appendix B: plaintext 3243f6a8885a308d313198a2e0370734 under
+    /// key 2b7e151628aed2a6abf7158809cf4f3c is 3925841d02dc09fbdc118597196a0b32.
+    #[test]
+    #[cfg(target_arch = "x86_64")]
+    fn aes128_block_matches_fips197_on_host() {
+        let dir = TempDir::new().unwrap();
+        let obj = dir.path().join("kernel.o");
+        let mut o = opts(X86, true);
+        o.target_triple = None;
+        o.target_cpu = None;
+        ea_compiler::compile_with_options(AES128_X86, &obj, OutputMode::ObjectFile, &o)
+            .expect("compile");
+        let c = r#"
+#include <stdint.h>
+#include <stdio.h>
+void aes128(const uint8_t *pt, const uint8_t *rk, uint8_t *out);
+static const char *RK =
+    "2b7e151628aed2a6abf7158809cf4f3c" "a0fafe1788542cb123a339392a6c7605"
+    "f2c295f27a96b9435935807a7359f67f" "3d80477d4716fe3e1e237e446d7a883b"
+    "ef44a541a8525b7fb671253bdb0bad00" "d4d1c6f87c839d87caf2b8bc11f915bc"
+    "6d88a37a110b3efddbf98641ca0093fd" "4e54f70e5f5fc9f384a64fb24ea6dc4f"
+    "ead27321b58dbad2312bf5607f8d292f" "ac7766f319fadc2128d12941575c006e"
+    "d014f9a8c9ee2589e13f0cc8b6630ca6";
+static const char *PT = "3243f6a8885a308d313198a2e0370734";
+static void hex(const char *s, uint8_t *o, int n) {
+    for (int i = 0; i < n; i++) { unsigned v; sscanf(s + 2 * i, "%2x", &v); o[i] = (uint8_t)v; }
+}
+int main(void) {
+    uint8_t rk[176], pt[16], out[16];
+    hex(RK, rk, 176);
+    hex(PT, pt, 16);
+    aes128(pt, rk, out);
+    for (int i = 0; i < 16; i++) printf("%02x", out[i]);
+    printf("\n");
+    return 0;
+}
+"#;
+        let c_path = dir.path().join("h.c");
+        let bin = dir.path().join("h");
+        std::fs::write(&c_path, c).unwrap();
+        let st = Command::new("cc")
+            .args([
+                c_path.to_str().unwrap(),
+                obj.to_str().unwrap(),
+                "-o",
+                bin.to_str().unwrap(),
+            ])
+            .status()
+            .unwrap();
+        assert!(st.success());
+        let out = Command::new(&bin).output().unwrap();
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).trim(),
+            "3925841d02dc09fbdc118597196a0b32"
+        );
     }
 
     /// `--aes` is a flag on both architectures (on x86 it was refused in

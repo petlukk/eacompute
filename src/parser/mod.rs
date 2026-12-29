@@ -246,6 +246,7 @@ impl Parser {
             (TokenKind::I16x32, "i16", 32),
             (TokenKind::U16x32, "u16", 32),
             (TokenKind::U32x4, "u32", 4),
+            (TokenKind::U32x8, "u32", 8),
             (TokenKind::F64x2, "f64", 2),
             (TokenKind::F64x4, "f64", 4),
             (TokenKind::U64x2, "u64", 2),

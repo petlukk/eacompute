@@ -45,6 +45,7 @@ Vector types hold multiple lanes of the same scalar type. Element-wise operation
 | `f32x8` | 8 | `f32` | 32 bytes |
 | `f64x4` | 4 | `f64` | 32 bytes |
 | `i32x8` | 8 | `i32` | 32 bytes |
+| `u32x8` | 8 | `u32` | 32 bytes |
 | `i16x16` | 16 | `i16` | 32 bytes |
 | `u16x16` | 16 | `u16` | 32 bytes |
 | `i8x32` | 32 | `i8` | 32 bytes |

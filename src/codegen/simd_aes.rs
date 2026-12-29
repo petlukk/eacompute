@@ -9,11 +9,15 @@ use super::CodeGenerator;
 /// v1.18.0 AES rounds. The two architectures split a round differently, so
 /// each instruction is its own intrinsic and the other architecture's is a
 /// compile error naming the local idiom, never an emulation: x86
-/// `aesenc_u8x16` (`aesenc`), ARM `aese_u8x16` (`aese`) and `aesmc_u8x16`
+/// `aesenc_u8x16` (`aesenc`) and, since v1.24.0, `aesenclast_u8x16`
+/// (`aesenclast`, the last round without MixColumns), ARM `aese_u8x16` (`aese`) and `aesmc_u8x16`
 /// (`aesmc`). Both need `--aes` (x86 AES-NI is not part of x86-64-v3).
 impl<'ctx> CodeGenerator<'ctx> {
     pub(crate) fn is_aes_intrinsic(name: &str) -> bool {
-        matches!(name, "aesenc_u8x16" | "aese_u8x16" | "aesmc_u8x16")
+        matches!(
+            name,
+            "aesenc_u8x16" | "aesenclast_u8x16" | "aese_u8x16" | "aesmc_u8x16"
+        )
     }
 
     pub(super) fn compile_aes_intrinsic(
@@ -22,7 +26,12 @@ impl<'ctx> CodeGenerator<'ctx> {
         args: &[Expr],
         function: FunctionValue<'ctx>,
     ) -> crate::error::Result<BasicValueEnum<'ctx>> {
-        let x86 = name == "aesenc_u8x16";
+        let x86 = matches!(name, "aesenc_u8x16" | "aesenclast_u8x16");
+        if name == "aesenclast_u8x16" && self.is_arm {
+            return Err(CompileError::codegen_error(
+                "aesenclast_u8x16 is x86-only (AES-NI aesenclast); on AArch64 the last round is aese_u8x16(x, zero) .^ k".to_string(),
+            ));
+        }
         if x86 && self.is_arm {
             return Err(CompileError::codegen_error(
                 "aesenc_u8x16 is x86-only (AES-NI aesenc); on AArch64 a round is aesmc_u8x16(aese_u8x16(x, zero)) .^ k".to_string(),
@@ -54,6 +63,7 @@ impl<'ctx> CodeGenerator<'ctx> {
         // x86's intrinsic works on <2 x i64>, ARM's on <16 x i8>.
         let (llvm_name, ty): (&str, BasicTypeEnum) = match name {
             "aesenc_u8x16" => ("llvm.x86.aesni.aesenc", v2i64.into()),
+            "aesenclast_u8x16" => ("llvm.x86.aesni.aesenclast", v2i64.into()),
             "aese_u8x16" => ("llvm.aarch64.crypto.aese", v16i8.into()),
             _ => ("llvm.aarch64.crypto.aesmc", v16i8.into()),
         };

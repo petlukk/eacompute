@@ -75,6 +75,7 @@ fn main() {
     let mut target_cpu: Option<String> = None;
     let mut extra_features = String::new();
     let mut target_triple: Option<String> = None;
+    let mut sha = false;
 
     let mut i = 1;
     while i < args.len() {
@@ -132,6 +133,9 @@ fn main() {
             "--aes" => {
                 append_feature(&mut extra_features, "+aes");
             }
+            // The LLVM feature depends on the target (x86 `+sha`, AArch64
+            // `+sha2`), which may be given after the flag.
+            "--sha" => sha = true,
             other => {
                 eprintln!("error: unknown option '{other}'");
                 process::exit(1);
@@ -175,12 +179,16 @@ fn main() {
         use ea_compiler::{CompileOptions, OutputMode};
         use std::path::PathBuf;
 
-        let opts = CompileOptions {
+        let mut opts = CompileOptions {
             opt_level,
             target_cpu,
             extra_features,
             target_triple,
         };
+        if sha {
+            let feat = if opts.is_arm() { "+sha2" } else { "+sha" };
+            append_feature(&mut opts.extra_features, feat);
+        }
 
         if opts.is_arm() && opts.extra_features.contains("avx512") {
             eprintln!("error: --avx512 is incompatible with ARM target");
@@ -337,6 +345,7 @@ fn main() {
 
     #[cfg(not(feature = "llvm"))]
     {
+        let _ = sha;
         eprintln!("error: compilation requires the 'llvm' feature");
         process::exit(1);
     }

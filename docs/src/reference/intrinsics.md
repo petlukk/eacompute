@@ -551,11 +551,12 @@ local idiom:
 | Intrinsic | Arguments | Result | Instruction | Computes |
 |---|---|---|---|---|
 | `aesenc_u8x16(x, k)` | `u8x16, u8x16` | `u8x16` | x86 `aesenc` | `MixColumns(ShiftRows(SubBytes(x))) ^ k` |
+| `aesenclast_u8x16(x, k)` | `u8x16, u8x16` | `u8x16` | x86 `aesenclast` | `ShiftRows(SubBytes(x)) ^ k` |
 | `aese_u8x16(x, k)` | `u8x16, u8x16` | `u8x16` | ARM `aese` | `SubBytes(ShiftRows(x ^ k))` |
 | `aesmc_u8x16(x)` | `u8x16` | `u8x16` | ARM `aesmc` | `MixColumns(x)` |
 
 AES-NI is not part of x86-64-v3 and `aese`/`aesmc` need the crypto
-extension, so all three are compile errors without `--aes` (valid for both
+extension, so all four are compile errors without `--aes` (valid for both
 architectures); check the CPU at run time before calling such a kernel.
 The round `AESRound(x, k)` of AES-based ciphers such as AEGIS is
 `aesenc_u8x16(x, k)` on x86 and, on ARM, an `aese` with a zero key, an
@@ -567,6 +568,54 @@ let y: u8x16 = aesenc_u8x16(x, k)
 // ARM
 let z: u8x16 = splat(0)
 let y: u8x16 = aesmc_u8x16(aese_u8x16(x, z)) .^ k
+```
+
+The last round of AES (no MixColumns) is `aesenclast_u8x16(x, k)` on x86
+and `aese_u8x16(x, z) .^ k` on ARM. AES-128 of one block:
+
+```
+let mut x: u8x16 = block .^ k0
+for r in 1..10 {
+    let k: u8x16 = load(round_keys, r * 16)
+    x = aesenc_u8x16(x, k)
+}
+let out: u8x16 = aesenclast_u8x16(x, k10)
+```
+
+## SHA-256
+
+### sha256rnds2_u32x4 / sha256msg1_u32x4 / sha256msg2_u32x4 (x86)
+### sha256h_u32x4 / sha256h2_u32x4 / sha256su0_u32x4 / sha256su1_u32x4 (ARM)
+
+The SHA-256 compression and message-schedule instructions, one each, all
+on `u32x4`. The two architectures split the work differently, so each
+instruction is its own intrinsic and the other architecture's is a compile
+error naming its counterpart. All need `--sha` (x86 SHA-NI, `+sha`, is not
+part of x86-64-v3; ARM `+sha2`); check the CPU at run time.
+
+| Intrinsic | Instruction | Computes |
+|---|---|---|
+| `sha256rnds2_u32x4(cdgh, abef, wk)` | x86 `sha256rnds2` | two rounds; returns the new ABEF (`wk` lanes 0, 1 are W+K, the implicit xmm0) |
+| `sha256msg1_u32x4(w0, w1)` | x86 `sha256msg1` | `w0 + σ0` of the next four words |
+| `sha256msg2_u32x4(x, w3)` | x86 `sha256msg2` | the next four words from `x` and `σ1(w3)` |
+| `sha256h_u32x4(abcd, efgh, wk)` | ARM `sha256h` | four rounds, the new ABCD |
+| `sha256h2_u32x4(efgh, abcd, wk)` | ARM `sha256h2` | four rounds, the new EFGH (from the ABCD before `sha256h`) |
+| `sha256su0_u32x4(w0, w1)` | ARM `sha256su0` | schedule update, part 1 |
+| `sha256su1_u32x4(x, w2, w3)` | ARM `sha256su1` | schedule update, part 2 |
+
+Four rounds and the next message group:
+
+```
+// x86: state packed as ABEF / CDGH
+let wk: u32x4 = w0 .+ k
+cdgh = sha256rnds2_u32x4(cdgh, abef, wk)
+abef = sha256rnds2_u32x4(abef, cdgh, shuffle(wk, [2, 3, 0, 1]))
+let w4: u32x4 = sha256msg2_u32x4(sha256msg1_u32x4(w0, w1) .+ shuffle(w2, w3, [1, 2, 3, 4]), w3)
+// ARM
+let prev: u32x4 = abcd
+abcd = sha256h_u32x4(abcd, efgh, wk)
+efgh = sha256h2_u32x4(efgh, prev, wk)
+let w4: u32x4 = sha256su1_u32x4(sha256su0_u32x4(w0, w1), w2, w3)
 ```
 
 ## Bit Scan
@@ -655,9 +704,20 @@ Convert wider lanes to narrower lanes, with clamping and rounding.
 | Intrinsic | Input | Output |
 |-----------|-------|--------|
 | `narrow_f32x4_i8(v)` | `f32x4` | `i8` (4 bytes) |
+| `narrow_u64x2_u32x4(a, b)` | `u64x2, u64x2` | `u32x4` |
 
 ```
 let packed = narrow_f32x4_i8(float_pixels);
+```
+
+`narrow_u64x2_u32x4(a, b)` keeps the low 32 bits of each 64-bit lane, no
+clamping: `[lo(a[0]), lo(a[1]), lo(b[0]), lo(b[1])]`. ARM `uzp1 .4s` (`xtn`
+when only lanes 0 and 1 are used), x86 `shufps`. Pass one vector twice to
+feed a u64x2 accumulator's low halves to `wmul_u64_lo`:
+
+```
+let n: u32x4 = narrow_u64x2_u32x4(acc, acc)
+let p: u64x2 = wmul_u64_lo(n, r)       // ARM: xtn + umull
 ```
 
 ### Bitcasts
@@ -672,6 +732,8 @@ Reinterpret a vector's bits as another vector type of the same total width. No i
 | `bitcast_i32x4(v)` | `i32x4` | any 128-bit vector |
 | `bitcast_i8x32(v)` | `i8x32` | any 256-bit vector |
 | `bitcast_i32x8(v)` | `i32x8` | any 256-bit vector |
+| `bitcast_u32x4(v)` | `u32x4` | any 128-bit vector |
+| `bitcast_u64x2(v)` | `u64x2` | any 128-bit vector |
 
 `bitcast_i16x8` is the way back to bytes after 8-bit fixed-point math in u16 lanes:
 

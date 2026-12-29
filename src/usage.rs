@@ -16,6 +16,9 @@ Options:
   --fp16             Enable ARM FEAT_FP16 native f16 SIMD (ARM only)
   --dotprod          Enable ARM dot-product (sdot/udot/vdot) (ARM only)
   --i8mm             Enable ARM I8MM (smmla/ummla/usmmla) (ARM only)
+  --pclmul           Enable x86 PCLMULQDQ (clmul_*) (x86 only)
+  --aes              Enable AES-NI (x86) / the crypto extension (ARM)
+  --sha              Enable SHA-NI (x86 +sha) / SHA-256 (ARM +sha2)
   --emit-llvm        Print LLVM IR
   --emit-asm         Emit assembly (.s file)
   --header           Generate C header (.h)
