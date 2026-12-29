@@ -1,6 +1,6 @@
 # Changelog
 
-## v1.24.0 — unreleased — AES last round, SHA-256, u64→u32 narrowing, u32x8 (Rana)
+## v1.24.0 — 2026-12-29 — AES last round, SHA-256, u64→u32 narrowing, u32x8 (Rana)
 
 ### Added
 
