@@ -9,6 +9,7 @@ mod expressions;
 #[cfg(feature = "llvm")]
 mod simd;
 mod simd_aes;
+mod simd_sha;
 #[cfg(feature = "llvm")]
 mod simd_arithmetic;
 #[cfg(feature = "llvm")]
@@ -107,6 +108,8 @@ pub struct CodeGenerator<'ctx> {
     pub(crate) fp16: bool,
     pub(crate) pclmul: bool,
     pub(crate) aes: bool,
+    /// `--sha`: x86 `+sha` (SHA-NI), AArch64 `+sha2`.
+    pub(crate) sha: bool,
     pub(crate) is_arm: bool,
     pub(crate) constants: HashMap<String, (Type, Literal)>,
     /// The program's type checker, when the caller kept it: the source of
@@ -159,6 +162,7 @@ impl<'ctx> CodeGenerator<'ctx> {
             fp16: opts.extra_features.contains("fullfp16"),
             pclmul: opts.extra_features.contains("pclmul"),
             aes: opts.extra_features.contains("+aes"),
+            sha: crate::sha_enabled(opts),
             is_arm: opts.is_arm(),
             constants: HashMap::new(),
             types: None,
@@ -490,6 +494,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                     (Type::F32, 256) => "f32x8 requires AVX2; use f32x4 on ARM",
                     (Type::F32, 512) => "f32x16 requires AVX-512; use f32x4 on ARM",
                     (Type::I32, 256) => "i32x8 requires AVX2; use i32x4 on ARM",
+                    (Type::U32, 256) => "u32x8 requires AVX2; use u32x4 on ARM",
                     (Type::I8, 256) => "i8x32 requires AVX2; use i8x16 on ARM",
                     (Type::F64, 256) => "f64x4 requires AVX2; use f64x2 on ARM",
                     (Type::U64, 256) => "u64x4 requires AVX2; use u64x2 on ARM",

@@ -56,6 +56,7 @@ pub fn token_name(kind: &TokenKind) -> &'static str {
         TokenKind::I16x32 => "i16x32",
         TokenKind::U16x32 => "u16x32",
         TokenKind::U32x4 => "u32x4",
+        TokenKind::U32x8 => "u32x8",
         TokenKind::F64x2 => "f64x2",
         TokenKind::F64x4 => "f64x4",
         TokenKind::U64x2 => "u64x2",

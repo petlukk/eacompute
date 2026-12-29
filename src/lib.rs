@@ -122,6 +122,14 @@ fn init_llvm() {
     });
 }
 
+/// `--sha` is on when the target's SHA-256 feature is in the extra
+/// features: x86 `+sha` (SHA-NI), AArch64 `+sha2`.
+#[cfg(feature = "llvm")]
+pub(crate) fn sha_enabled(opts: &CompileOptions) -> bool {
+    let want = if opts.is_arm() { "+sha2" } else { "+sha" };
+    opts.extra_features.split(',').any(|f| f.trim() == want)
+}
+
 #[cfg(feature = "llvm")]
 fn validate_fp16_compatibility(opts: &CompileOptions) -> error::Result<()> {
     if !opts.is_arm() && opts.extra_features.contains("fullfp16") {

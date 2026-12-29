@@ -354,7 +354,10 @@ impl<'ctx> CodeGenerator<'ctx> {
         let target_ty = match target_elem {
             crate::typeck::Type::I8 | crate::typeck::Type::U8 => self.context.i8_type().vec_type(target_width as u32),
             crate::typeck::Type::I16 => self.context.i16_type().vec_type(target_width as u32),
-            crate::typeck::Type::I32 => self.context.i32_type().vec_type(target_width as u32),
+            crate::typeck::Type::I32 | crate::typeck::Type::U32 => {
+                self.context.i32_type().vec_type(target_width as u32)
+            }
+            crate::typeck::Type::U64 => self.context.i64_type().vec_type(target_width as u32),
             crate::typeck::Type::F32 => self.context.f32_type().vec_type(target_width as u32),
             _ => {
                 return Err(CompileError::codegen_error(format!(

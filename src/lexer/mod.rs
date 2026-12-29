@@ -183,6 +183,8 @@ pub enum TokenKind {
     U16x32,
     #[token("u32x4")]
     U32x4,
+    #[token("u32x8")]
+    U32x8,
     #[token("f64x2")]
     F64x2,
     #[token("f64x4")]

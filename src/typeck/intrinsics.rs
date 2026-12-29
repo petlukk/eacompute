@@ -117,6 +117,8 @@ impl TypeChecker {
             "bitcast_u8x32" => Some(self.check_bitcast(args, locals, span, Type::U8, 32)),
             "bitcast_i16x16" => Some(self.check_bitcast(args, locals, span, Type::I16, 16)),
             "bitcast_f32x8" => Some(self.check_bitcast(args, locals, span, Type::F32, 8)),
+            "bitcast_u32x4" => Some(self.check_bitcast(args, locals, span, Type::U32, 4)),
+            "bitcast_u64x2" => Some(self.check_bitcast(args, locals, span, Type::U64, 2)),
             "sat_add" => Some(self.check_sat_add(args, locals, span)),
             "sat_sub" => Some(self.check_sat_sub(args, locals, span)),
             "abs_diff" => Some(self.check_abs_diff(args, locals, span)),
@@ -248,7 +250,8 @@ impl TypeChecker {
                 .or_else(|| self.check_float_intrinsic(name, args, locals, span))
                 .or_else(|| self.check_wide_intrinsic(name, args, locals, span))
                 .or_else(|| self.check_maskmem_intrinsic(name, args, locals, span))
-                .or_else(|| self.check_aes_intrinsic(name, args, locals, span)),
+                .or_else(|| self.check_aes_intrinsic(name, args, locals, span))
+                .or_else(|| self.check_sha_intrinsic(name, args, locals, span)),
         }
     }
 

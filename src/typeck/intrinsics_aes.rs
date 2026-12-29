@@ -10,7 +10,9 @@ use super::types::Type;
 impl TypeChecker {
     /// v1.18.0 AES rounds, one native instruction each:
     /// `aesenc_u8x16(x, k)` (x86 `aesenc`) is
-    /// MixColumns(ShiftRows(SubBytes(x))) ^ k; `aese_u8x16(x, k)` (ARM
+    /// MixColumns(ShiftRows(SubBytes(x))) ^ k; v1.24.0 `aesenclast_u8x16(x, k)`
+    /// (x86 `aesenclast`, the last round) is ShiftRows(SubBytes(x)) ^ k;
+    /// `aese_u8x16(x, k)` (ARM
     /// `aese`) is SubBytes(ShiftRows(x ^ k)) and `aesmc_u8x16(x)` (ARM
     /// `aesmc`) is MixColumns(x). The architecture and the `--aes` flag are
     /// checked at codegen, like the other native-or-error intrinsics.
@@ -22,7 +24,7 @@ impl TypeChecker {
         span: &Span,
     ) -> Option<crate::error::Result<Type>> {
         let arity = match name {
-            "aesenc_u8x16" | "aese_u8x16" => 2,
+            "aesenc_u8x16" | "aesenclast_u8x16" | "aese_u8x16" => 2,
             "aesmc_u8x16" => 1,
             _ => return None,
         };
