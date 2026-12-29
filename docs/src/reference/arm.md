@@ -10,7 +10,7 @@ ARM NEON provides 128-bit vector registers, plus 64-bit D-registers for narrower
 |---------------------|---------------------------|---------------|
 | `f32x4` | `i8x8`, `u8x8` | `f32x8`, `f32x16` |
 | `f64x2` | `i16x4`, `u16x4` | `f64x4` |
-| `i32x4`, `u32x4` | `i32x2` | `i32x8`, `i32x16` |
+| `i32x4`, `u32x4` | `i32x2` | `i32x8`, `u32x8`, `i32x16` |
 | `i16x8`, `u16x8` | | `i16x16` |
 | `i8x16`, `u8x16` | | `i8x32`, `u8x32` |
 

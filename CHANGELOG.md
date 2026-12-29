@@ -1,5 +1,46 @@
 # Changelog
 
+## v1.24.0 — unreleased — AES last round, SHA-256, u64→u32 narrowing, u32x8 (Rana)
+
+### Added
+
+- **`aesenclast_u8x16(x, k)`** — the last AES round,
+  `ShiftRows(SubBytes(x)) ^ k`: x86 `aesenclast`, behind `--aes` like
+  `aesenc_u8x16`. x86-only; on AArch64 it is a compile error naming the
+  idiom `aese_u8x16(x, zero) .^ k`. A test runs a whole AES-128 block
+  (nine `aesenc`, one `aesenclast`) against FIPS-197 Appendix B.
+- **SHA-256 instructions behind a new `--sha` flag** (x86 `+sha`, SHA-NI,
+  not part of x86-64-v3; AArch64 `+sha2`), all `u32x4`:
+  x86 `sha256rnds2_u32x4(cdgh, abef, wk)`, `sha256msg1_u32x4(a, b)`,
+  `sha256msg2_u32x4(a, b)`; AArch64 `sha256h_u32x4(abcd, efgh, wk)`,
+  `sha256h2_u32x4(efgh, abcd, wk)`, `sha256su0_u32x4(w0, w4)`,
+  `sha256su1_u32x4(w0, w8, w12)`. Each is one instruction, a compile
+  error on the other architecture naming its counterpart, and a compile
+  error without `--sha`. `--sha` picks the feature from the target, given
+  before or after `--target-triple`. A test runs one whole compression of
+  "abc" against FIPS 180-4 on the host (x86 with SHA-NI; AArch64 with
+  sha2, which runs on the ARM CI runner but has not run on ARM hardware
+  here).
+- **`narrow_u64x2_u32x4(a, b) -> u32x4`** — the low 32 bits of each 64-bit
+  lane, `[lo(a[0]), lo(a[1]), lo(b[0]), lo(b[1])]`: ARM `uzp1 .4s`, or
+  `xtn` when only lanes 0 and 1 are used; x86 `shufps`. Rana's ARM
+  Poly1305 keeps u64x2 accumulators in registers and feeds their low halves
+  to `wmul_u64_lo` / `wmul_u64_hi` (`narrow_u64x2_u32x4(acc, acc)` into
+  `wmul_u64_lo` is `xtn` + `umull`).
+- **`bitcast_u32x4` / `bitcast_u64x2`** — reinterpret any 128-bit vector,
+  no instruction, like the other `bitcast_*`.
+- `--pclmul`, `--aes` and `--sha` in `ea --help`.
+
+### Fixed
+
+- **`u32x8` was not a type.** It had no lexer token and parsed as a struct
+  name, so `let v: u32x8 = load(p, 0)` from `*u32` was "cannot initialize
+  'v' of type u32x8 with u32x4", `let v: u32x8 = splat(7)` was "... with
+  i32x4", and `[..]u32x8` literals were "array literals can only be used as
+  shuffle indices". `u32x8` is now a 256-bit vector type and literal suffix
+  like `i32x8` (unsigned: `.>>` is a logical shift). x86 only; on ARM it is
+  a compile error naming `u32x4`. Public API: `TokenKind::U32x8`.
+
 ## v1.23.0 — 2026-12-01 — rounding average and 16-bit high multiply (Tiro)
 
 ### Added

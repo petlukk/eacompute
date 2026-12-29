@@ -20,6 +20,9 @@ Compile an Eä source file to a native object file (`.o`) by default.
 | `--avx512` | Enable AVX-512 vector types and intrinsics. Errors on ARM targets |
 | `--dotprod` | Enable ARMv8.2-A dot product extension (`vdot_i32`). ARM targets only |
 | `--i8mm` | Enable ARMv8.6-A I8MM extension (`smmla_i32`, `ummla_i32`, `usmmla_i32`). ARM targets only |
+| `--pclmul` | Enable x86 PCLMULQDQ (`clmul_lo_u64x2`, `clmul_hi_u64x2`). x86-64 targets only |
+| `--aes` | Enable AES-NI on x86 (`aesenc_u8x16`, `aesenclast_u8x16`) and the crypto extension on ARM (`aese_u8x16`, `aesmc_u8x16`, `clmul_*`) |
+| `--sha` | Enable the SHA-256 instructions: x86 SHA-NI (`+sha`; `sha256rnds2_u32x4`, `sha256msg1_u32x4`, `sha256msg2_u32x4`), ARM `+sha2` (`sha256h_u32x4`, `sha256h2_u32x4`, `sha256su0_u32x4`, `sha256su1_u32x4`) |
 | `--target=CPU` | LLVM CPU name, e.g. `skylake`, `znver3`, `native` (default: `native`) |
 | `--target-triple=T` | Cross-compile to a different architecture, e.g. `aarch64-unknown-linux-gnu` |
 | `--emit-llvm` | Write LLVM IR to a `.ll` file and print it to stdout |
